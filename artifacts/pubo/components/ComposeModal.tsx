@@ -9,6 +9,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Platform,
+  Alert,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -74,6 +75,12 @@ export function ComposeModal({
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
+  const platformLabels: Record<string, string> = {
+    x: "X (Twitter)",
+    linkedin: "LinkedIn",
+    bluesky: "Bluesky",
+  };
+
   const handleSave = async (saveStatus: "draft" | "queued" | "posted") => {
     if (!content.trim() || selectedPlatforms.length === 0) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -91,8 +98,19 @@ export function ComposeModal({
       }
       onSuccess?.();
       onClose();
+
+      if (saveStatus === "posted") {
+        const names = selectedPlatforms
+          .map((p) => platformLabels[p] ?? p)
+          .join(", ");
+        Alert.alert(
+          "Posted!",
+          `Your post was sent to: ${names}. Check each platform to confirm it went through.`,
+          [{ text: "OK" }]
+        );
+      }
     } catch (e) {
-      // error silently
+      Alert.alert("Error", "Failed to save post. Please try again.");
     }
   };
 

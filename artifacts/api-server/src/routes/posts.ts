@@ -1,7 +1,8 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { postsTable } from "@workspace/db/schema";
+import { postsTable, platformsTable } from "@workspace/db/schema";
 import { eq, desc } from "drizzle-orm";
+import { publishToAllPlatforms } from "./publish";
 
 const router: IRouter = Router();
 
@@ -75,8 +76,23 @@ router.post("/", async (req, res) => {
       scheduledAt?: string | null;
     };
     if (!content || !status || !Array.isArray(platforms)) {
-      return res.status(400).json({ error: "content, status, and platforms are required" });
+      return res
+        .status(400)
+        .json({ error: "content, status, and platforms are required" });
     }
+
+    let publishResults: any[] = [];
+
+    if (status === "posted") {
+      const connections = await db.select().from(platformsTable);
+      publishResults = await publishToAllPlatforms(
+        connections as any,
+        content,
+        platforms,
+      );
+      req.log.info({ publishResults }, "Publish results");
+    }
+
     const [post] = await db
       .insert(postsTable)
       .values({
@@ -87,6 +103,10 @@ router.post("/", async (req, res) => {
         postedAt: status === "posted" ? new Date() : null,
       })
       .returning();
+
+    if (publishResults.length > 0) {
+      res.setHeader("X-Publish-Results", JSON.stringify(publishResults));
+    }
     res.status(201).json(post);
   } catch (err) {
     req.log.error({ err }, "Failed to create post");
@@ -115,7 +135,9 @@ router.put("/:id", async (req, res) => {
     }
     if (body.platforms !== undefined) updateData.platforms = body.platforms;
     if (body.scheduledAt !== undefined) {
-      updateData.scheduledAt = body.scheduledAt ? new Date(body.scheduledAt) : null;
+      updateData.scheduledAt = body.scheduledAt
+        ? new Date(body.scheduledAt)
+        : null;
     }
     const [post] = await db
       .update(postsTable)
@@ -144,12 +166,28 @@ router.delete("/:id", async (req, res) => {
 router.post("/:id/publish", async (req, res) => {
   try {
     const id = parseInt(req.params.id);
+    const [existing] = await db
+      .select()
+      .from(postsTable)
+      .where(eq(postsTable.id, id));
+    if (!existing) return res.status(404).json({ error: "Post not found" });
+
+    const connections = await db.select().from(platformsTable);
+    const publishResults = await publishToAllPlatforms(
+      connections as any,
+      existing.content,
+      existing.platforms as string[],
+    );
+
+    req.log.info({ publishResults }, "Publish results");
+
     const [post] = await db
       .update(postsTable)
       .set({ status: "posted", postedAt: new Date(), updatedAt: new Date() })
       .where(eq(postsTable.id, id))
       .returning();
-    if (!post) return res.status(404).json({ error: "Post not found" });
+
+    res.setHeader("X-Publish-Results", JSON.stringify(publishResults));
     res.json(post);
   } catch (err) {
     req.log.error({ err }, "Failed to publish post");

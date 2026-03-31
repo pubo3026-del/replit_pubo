@@ -1,4 +1,4 @@
-import { pgTable, serial, text, boolean, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -8,6 +8,7 @@ export const platformsTable = pgTable("platform_connections", {
   username: text("username").notNull(),
   accessToken: text("access_token").notNull(),
   accessSecret: text("access_secret"),
+  metadata: jsonb("metadata"),
   connected: boolean("connected").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

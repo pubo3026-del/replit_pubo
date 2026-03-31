@@ -8,7 +8,14 @@ const router: IRouter = Router();
 router.get("/", async (req, res) => {
   try {
     const platforms = await db.select().from(platformsTable);
-    res.json(platforms);
+    res.json(
+      platforms.map((p) => ({
+        ...p,
+        accessToken: undefined,
+        accessSecret: undefined,
+        metadata: undefined,
+      }))
+    );
   } catch (err) {
     req.log.error({ err }, "Failed to get platforms");
     res.status(500).json({ error: "Failed to get platforms" });
@@ -17,19 +24,26 @@ router.get("/", async (req, res) => {
 
 router.post("/", async (req, res) => {
   try {
-    const { platform, username, accessToken, accessSecret } = req.body as {
-      platform: string;
-      username: string;
-      accessToken: string;
-      accessSecret?: string | null;
-    };
+    const { platform, username, accessToken, accessSecret, metadata } =
+      req.body as {
+        platform: string;
+        username: string;
+        accessToken: string;
+        accessSecret?: string | null;
+        metadata?: Record<string, string> | null;
+      };
+
     if (!platform || !username || !accessToken) {
-      return res.status(400).json({ error: "platform, username, and accessToken are required" });
+      return res
+        .status(400)
+        .json({ error: "platform, username, and accessToken are required" });
     }
+
     const existing = await db
       .select()
       .from(platformsTable)
       .where(eq(platformsTable.platform, platform));
+
     let result;
     if (existing.length > 0) {
       [result] = await db
@@ -38,6 +52,7 @@ router.post("/", async (req, res) => {
           username,
           accessToken,
           accessSecret: accessSecret ?? null,
+          metadata: metadata ?? null,
           connected: true,
         })
         .where(eq(platformsTable.platform, platform))
@@ -50,11 +65,18 @@ router.post("/", async (req, res) => {
           username,
           accessToken,
           accessSecret: accessSecret ?? null,
+          metadata: metadata ?? null,
           connected: true,
         })
         .returning();
     }
-    res.status(201).json(result);
+
+    res.status(201).json({
+      ...result,
+      accessToken: undefined,
+      accessSecret: undefined,
+      metadata: undefined,
+    });
   } catch (err) {
     req.log.error({ err }, "Failed to connect platform");
     res.status(500).json({ error: "Failed to connect platform" });

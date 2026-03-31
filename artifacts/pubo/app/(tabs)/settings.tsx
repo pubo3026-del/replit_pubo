@@ -21,56 +21,133 @@ import {
   useDisconnectPlatform,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { PlatformIcon } from "@/components/PlatformIcon";
 
 const PLATFORM_INFO: Record<
   string,
-  { label: string; icon: string; color: string; description: string }
+  { label: string; color: string; description: string }
 > = {
   x: {
     label: "X (Twitter)",
-    icon: "twitter",
     color: "#000000",
-    description: "Post to X with up to 280 characters",
+    description:
+      "Post to X with OAuth 1.0a. Get your keys at developer.twitter.com.",
   },
   linkedin: {
     label: "LinkedIn",
-    icon: "linkedin",
     color: "#0A66C2",
-    description: "Share professional updates on LinkedIn",
+    description:
+      "Share professional updates. Get your access token from LinkedIn Developers.",
   },
   bluesky: {
     label: "Bluesky",
-    icon: "cloud",
     color: "#0085FF",
-    description: "Post to Bluesky, the open social network",
+    description:
+      "Post to Bluesky. Use your handle and an App Password (not your main password).",
   },
 };
+
+interface XFormState {
+  username: string;
+  apiKey: string;
+  apiSecret: string;
+  accessToken: string;
+  accessTokenSecret: string;
+}
+
+interface GenericFormState {
+  username: string;
+  accessToken: string;
+}
 
 interface ConnectSheetProps {
   platform: string;
   visible: boolean;
   onClose: () => void;
-  onConnect: (username: string, token: string, secret?: string) => void;
+  onConnectX: (form: XFormState) => void;
+  onConnectGeneric: (form: GenericFormState) => void;
   loading: boolean;
+}
+
+function Field({
+  label,
+  value,
+  onChange,
+  placeholder,
+  secure,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  secure?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <>
+      <Text style={[styles.fieldLabel, { color: c.mutedForeground }]}>
+        {label}
+      </Text>
+      <TextInput
+        style={[
+          styles.input,
+          {
+            color: c.foreground,
+            borderColor: c.border,
+            backgroundColor: c.card,
+            borderRadius: colors.radius,
+          },
+        ]}
+        placeholder={placeholder}
+        placeholderTextColor={c.mutedForeground}
+        value={value}
+        onChangeText={onChange}
+        autoCapitalize="none"
+        autoCorrect={false}
+        secureTextEntry={secure}
+      />
+    </>
+  );
 }
 
 function ConnectSheet({
   platform,
   visible,
   onClose,
-  onConnect,
+  onConnectX,
+  onConnectGeneric,
   loading,
 }: ConnectSheetProps) {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const [username, setUsername] = useState("");
-  const [token, setToken] = useState("");
-  const [secret, setSecret] = useState("");
   const info = PLATFORM_INFO[platform];
 
+  const [xForm, setXForm] = useState<XFormState>({
+    username: "",
+    apiKey: "",
+    apiSecret: "",
+    accessToken: "",
+    accessTokenSecret: "",
+  });
+
+  const [generic, setGeneric] = useState<GenericFormState>({
+    username: "",
+    accessToken: "",
+  });
+
+  const isXValid =
+    xForm.username && xForm.apiKey && xForm.apiSecret && xForm.accessToken && xForm.accessTokenSecret;
+
+  const isGenericValid = generic.username && generic.accessToken;
+
   const handleSubmit = () => {
-    if (!username.trim() || !token.trim()) return;
-    onConnect(username.trim(), token.trim(), secret.trim() || undefined);
+    if (platform === "x") {
+      if (!isXValid) return;
+      onConnectX(xForm);
+    } else {
+      if (!isGenericValid) return;
+      onConnectGeneric(generic);
+    }
   };
 
   return (
@@ -110,10 +187,13 @@ function ConnectSheet({
           <View
             style={[
               styles.platformBanner,
-              { backgroundColor: info?.color + "15", borderRadius: colors.radius },
+              {
+                backgroundColor: info?.color + "15",
+                borderRadius: colors.radius,
+              },
             ]}
           >
-            <Feather name={info?.icon as any} size={32} color={info?.color} />
+            <PlatformIcon platform={platform} size={32} color={info?.color} />
             <Text style={[styles.platformLabel, { color: info?.color }]}>
               {info?.label}
             </Text>
@@ -122,71 +202,79 @@ function ConnectSheet({
             </Text>
           </View>
 
-          <Text style={[styles.fieldLabel, { color: c.mutedForeground }]}>
-            Username / Handle
-          </Text>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                color: c.foreground,
-                borderColor: c.border,
-                backgroundColor: c.card,
-                borderRadius: colors.radius,
-              },
-            ]}
-            placeholder={platform === "x" ? "@username" : "username"}
-            placeholderTextColor={c.mutedForeground}
-            value={username}
-            onChangeText={setUsername}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-
-          <Text style={[styles.fieldLabel, { color: c.mutedForeground }]}>
-            Access Token
-          </Text>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                color: c.foreground,
-                borderColor: c.border,
-                backgroundColor: c.card,
-                borderRadius: colors.radius,
-              },
-            ]}
-            placeholder="Paste your access token"
-            placeholderTextColor={c.mutedForeground}
-            value={token}
-            onChangeText={setToken}
-            autoCapitalize="none"
-            autoCorrect={false}
-            secureTextEntry
-          />
-
-          {platform === "x" && (
+          {platform === "x" ? (
             <>
-              <Text style={[styles.fieldLabel, { color: c.mutedForeground }]}>
-                Access Token Secret (OAuth 1.0a)
-              </Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    color: c.foreground,
-                    borderColor: c.border,
-                    backgroundColor: c.card,
-                    borderRadius: colors.radius,
-                  },
-                ]}
-                placeholder="Access token secret"
-                placeholderTextColor={c.mutedForeground}
-                value={secret}
-                onChangeText={setSecret}
-                autoCapitalize="none"
-                autoCorrect={false}
-                secureTextEntry
+              <Field
+                label="Username (without @)"
+                value={xForm.username}
+                onChange={(v) => setXForm((f) => ({ ...f, username: v }))}
+                placeholder="yourhandle"
+              />
+              <Field
+                label="API Key (Consumer Key)"
+                value={xForm.apiKey}
+                onChange={(v) => setXForm((f) => ({ ...f, apiKey: v }))}
+                placeholder="Your X app API key"
+                secure
+              />
+              <Field
+                label="API Key Secret (Consumer Secret)"
+                value={xForm.apiSecret}
+                onChange={(v) => setXForm((f) => ({ ...f, apiSecret: v }))}
+                placeholder="Your X app API secret"
+                secure
+              />
+              <Field
+                label="Access Token"
+                value={xForm.accessToken}
+                onChange={(v) => setXForm((f) => ({ ...f, accessToken: v }))}
+                placeholder="Your user access token"
+                secure
+              />
+              <Field
+                label="Access Token Secret"
+                value={xForm.accessTokenSecret}
+                onChange={(v) =>
+                  setXForm((f) => ({ ...f, accessTokenSecret: v }))
+                }
+                placeholder="Your user access token secret"
+                secure
+              />
+            </>
+          ) : platform === "bluesky" ? (
+            <>
+              <Field
+                label="Handle"
+                value={generic.username}
+                onChange={(v) => setGeneric((f) => ({ ...f, username: v }))}
+                placeholder="you.bsky.social"
+              />
+              <Field
+                label="App Password"
+                value={generic.accessToken}
+                onChange={(v) =>
+                  setGeneric((f) => ({ ...f, accessToken: v }))
+                }
+                placeholder="xxxx-xxxx-xxxx-xxxx"
+                secure
+              />
+            </>
+          ) : (
+            <>
+              <Field
+                label="Display Name"
+                value={generic.username}
+                onChange={(v) => setGeneric((f) => ({ ...f, username: v }))}
+                placeholder="Your name"
+              />
+              <Field
+                label="Access Token"
+                value={generic.accessToken}
+                onChange={(v) =>
+                  setGeneric((f) => ({ ...f, accessToken: v }))
+                }
+                placeholder="OAuth 2.0 access token"
+                secure
               />
             </>
           )}
@@ -213,18 +301,24 @@ function ConnectSheet({
               styles.connectBtn,
               {
                 backgroundColor:
-                  !username || !token ? c.primary + "60" : info?.color,
+                  (platform === "x" ? !isXValid : !isGenericValid)
+                    ? c.primary + "60"
+                    : info?.color,
                 borderRadius: colors.radius,
               },
             ]}
             onPress={handleSubmit}
-            disabled={!username || !token || loading}
+            disabled={
+              loading || (platform === "x" ? !isXValid : !isGenericValid)
+            }
             activeOpacity={0.8}
           >
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.connectBtnText}>Connect {info?.label}</Text>
+              <Text style={styles.connectBtnText}>
+                Connect {info?.label}
+              </Text>
             )}
           </TouchableOpacity>
         </ScrollView>
@@ -237,7 +331,9 @@ export default function SettingsScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const [connectingPlatform, setConnectingPlatform] = useState<string | null>(null);
+  const [connectingPlatform, setConnectingPlatform] = useState<string | null>(
+    null
+  );
 
   const { data: platforms, refetch } = useGetPlatforms();
   const connectMutation = useConnectPlatform();
@@ -248,15 +344,34 @@ export default function SettingsScreen() {
     if (p.connected) connectedMap[p.platform] = p;
   });
 
-  const handleConnect = async (username: string, token: string, secret?: string) => {
+  const handleConnectX = async (form: XFormState) => {
+    try {
+      await connectMutation.mutateAsync({
+        data: {
+          platform: "x",
+          username: form.username,
+          accessToken: form.accessToken,
+          accessSecret: form.accessTokenSecret,
+          metadata: { apiKey: form.apiKey, apiSecret: form.apiSecret } as any,
+        },
+      });
+      queryClient.invalidateQueries();
+      setConnectingPlatform(null);
+    } catch {
+      Alert.alert("Error", "Failed to connect X. Please check your credentials.");
+    }
+  };
+
+  const handleConnectGeneric = async (form: GenericFormState) => {
     if (!connectingPlatform) return;
     try {
       await connectMutation.mutateAsync({
         data: {
           platform: connectingPlatform as any,
-          username,
-          accessToken: token,
-          accessSecret: secret ?? null,
+          username: form.username,
+          accessToken: form.accessToken,
+          accessSecret: null,
+          metadata: null as any,
         },
       });
       queryClient.invalidateQueries();
@@ -291,32 +406,64 @@ export default function SettingsScreen() {
       <ScrollView
         contentContainerStyle={[styles.content, { paddingTop: topPad + 12 }]}
       >
-        <Text style={[styles.pageTitle, { color: c.foreground }]}>Settings</Text>
+        <Text style={[styles.pageTitle, { color: c.foreground }]}>
+          Settings
+        </Text>
 
         <Text style={[styles.sectionHeader, { color: c.mutedForeground }]}>
           CONNECTED PLATFORMS
         </Text>
 
-        <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border, borderRadius: colors.radius }]}>
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: c.card,
+              borderColor: c.border,
+              borderRadius: colors.radius,
+            },
+          ]}
+        >
           {Object.entries(PLATFORM_INFO).map(([key, info], idx) => {
             const connected = connectedMap[key];
             return (
               <View key={key}>
-                {idx > 0 && <View style={[styles.divider, { backgroundColor: c.border }]} />}
+                {idx > 0 && (
+                  <View
+                    style={[styles.divider, { backgroundColor: c.border }]}
+                  />
+                )}
                 <View style={styles.platformRow}>
-                  <View style={[styles.platformIcon, { backgroundColor: info.color + "15" }]}>
-                    <Feather name={info.icon as any} size={20} color={info.color} />
+                  <View
+                    style={[
+                      styles.platformIcon,
+                      { backgroundColor: info.color + "15" },
+                    ]}
+                  >
+                    <PlatformIcon platform={key} size={20} color={info.color} />
                   </View>
                   <View style={styles.platformInfo}>
-                    <Text style={[styles.platformName, { color: c.foreground }]}>
+                    <Text
+                      style={[styles.platformName, { color: c.foreground }]}
+                    >
                       {info.label}
                     </Text>
                     {connected ? (
-                      <Text style={[styles.platformUser, { color: c.mutedForeground }]}>
+                      <Text
+                        style={[
+                          styles.platformUser,
+                          { color: c.mutedForeground },
+                        ]}
+                      >
                         @{connected.username}
                       </Text>
                     ) : (
-                      <Text style={[styles.platformUser, { color: c.mutedForeground }]}>
+                      <Text
+                        style={[
+                          styles.platformUser,
+                          { color: c.mutedForeground },
+                        ]}
+                      >
                         Not connected
                       </Text>
                     )}
@@ -327,14 +474,22 @@ export default function SettingsScreen() {
                       style={[styles.disconnectBtn, { borderColor: c.border }]}
                       activeOpacity={0.7}
                     >
-                      <Text style={[styles.disconnectText, { color: c.destructive }]}>
+                      <Text
+                        style={[
+                          styles.disconnectText,
+                          { color: c.destructive },
+                        ]}
+                      >
                         Disconnect
                       </Text>
                     </TouchableOpacity>
                   ) : (
                     <TouchableOpacity
                       onPress={() => setConnectingPlatform(key)}
-                      style={[styles.connectPlatformBtn, { backgroundColor: info.color }]}
+                      style={[
+                        styles.connectPlatformBtn,
+                        { backgroundColor: info.color },
+                      ]}
                       activeOpacity={0.7}
                     >
                       <Text style={styles.connectPlatformText}>Connect</Text>
@@ -349,19 +504,40 @@ export default function SettingsScreen() {
         <Text style={[styles.sectionHeader, { color: c.mutedForeground }]}>
           ABOUT
         </Text>
-        <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border, borderRadius: colors.radius }]}>
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: c.card,
+              borderColor: c.border,
+              borderRadius: colors.radius,
+            },
+          ]}
+        >
           <View style={styles.aboutRow}>
-            <Text style={[styles.aboutLabel, { color: c.foreground }]}>Version</Text>
-            <Text style={[styles.aboutValue, { color: c.mutedForeground }]}>1.0.0</Text>
+            <Text style={[styles.aboutLabel, { color: c.foreground }]}>
+              Version
+            </Text>
+            <Text style={[styles.aboutValue, { color: c.mutedForeground }]}>
+              1.0.0
+            </Text>
           </View>
           <View style={[styles.divider, { backgroundColor: c.border }]} />
           <View style={styles.aboutRow}>
-            <Text style={[styles.aboutLabel, { color: c.foreground }]}>Platforms</Text>
-            <Text style={[styles.aboutValue, { color: c.mutedForeground }]}>X, LinkedIn, Bluesky</Text>
+            <Text style={[styles.aboutLabel, { color: c.foreground }]}>
+              Platforms
+            </Text>
+            <Text style={[styles.aboutValue, { color: c.mutedForeground }]}>
+              X, LinkedIn, Bluesky
+            </Text>
           </View>
         </View>
 
-        <View style={{ height: Platform.OS === "web" ? 34 : insets.bottom + 20 }} />
+        <View
+          style={{
+            height: Platform.OS === "web" ? 34 : insets.bottom + 20,
+          }}
+        />
       </ScrollView>
 
       {connectingPlatform && (
@@ -369,7 +545,8 @@ export default function SettingsScreen() {
           platform={connectingPlatform}
           visible={!!connectingPlatform}
           onClose={() => setConnectingPlatform(null)}
-          onConnect={handleConnect}
+          onConnectX={handleConnectX}
+          onConnectGeneric={handleConnectGeneric}
           loading={connectMutation.isPending}
         />
       )}

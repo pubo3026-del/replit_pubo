@@ -1,8 +1,8 @@
 import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
-import { Feather } from "@expo/vector-icons";
 import { useColors } from "@/hooks/useColors";
 import colors from "@/constants/colors";
+import { PlatformIcon } from "./PlatformIcon";
 
 interface PlatformBadgeProps {
   platform: string;
@@ -11,15 +11,15 @@ interface PlatformBadgeProps {
   size?: "sm" | "md";
 }
 
-const PLATFORMS: Record<string, { label: string; icon: string; color: string }> = {
-  x: { label: "X", icon: "twitter", color: "#000000" },
-  linkedin: { label: "LinkedIn", icon: "linkedin", color: "#0A66C2" },
-  bluesky: { label: "Bluesky", icon: "cloud", color: "#0085FF" },
+const PLATFORMS: Record<string, { label: string; color: string }> = {
+  x: { label: "X", color: "#000000" },
+  linkedin: { label: "LinkedIn", color: "#0A66C2" },
+  bluesky: { label: "Bluesky", color: "#0085FF" },
 };
 
 export function PlatformBadge({ platform, selected = false, onPress, size = "md" }: PlatformBadgeProps) {
   const c = useColors();
-  const info = PLATFORMS[platform] || { label: platform, icon: "globe", color: c.primary };
+  const info = PLATFORMS[platform] || { label: platform, color: c.primary };
   const isSmall = size === "sm";
 
   return (
@@ -38,7 +38,11 @@ export function PlatformBadge({ platform, selected = false, onPress, size = "md"
       ]}
       activeOpacity={0.7}
     >
-      <Feather name={info.icon as any} size={isSmall ? 12 : 16} color={selected ? info.color : c.mutedForeground} />
+      <PlatformIcon
+        platform={platform}
+        size={isSmall ? 12 : 16}
+        color={selected ? info.color : c.mutedForeground}
+      />
       {!isSmall && (
         <Text style={[styles.label, { color: selected ? info.color : c.mutedForeground }]}>
           {info.label}
