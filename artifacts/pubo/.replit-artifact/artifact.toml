@@ -1,0 +1,27 @@
+kind = "mobile"
+previewPath = "/"
+title = "Pubo - Cross Platform Social Poster"
+version = "1.0.0"
+id = "artifacts/pubo"
+router = "expo-domain"
+
+[[integratedSkills]]
+name = "expo"
+version = "1.0.0"
+
+[[services]]
+ensurePreviewReachable = "/status"
+name = "expo"
+paths = [ "/" ]
+localPort = 21210
+
+[services.development]
+run = "pnpm --filter @workspace/pubo run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/pubo", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/pubo", "run", "serve" ]
+
+[services.env]
+PORT = "21210"
+BASE_PATH = "/"

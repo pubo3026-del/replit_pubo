@@ -91,6 +91,36 @@ Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used b
 
 Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
 
+### `artifacts/pubo` (`@workspace/pubo`)
+
+Expo (React Native) cross-platform mobile app — "Pubo". Posts to X (Twitter), LinkedIn, and Bluesky.
+
+- Framework: Expo SDK 53 + Expo Router v6 (file-based routing)
+- Screens: Home (heatmap + stats + quote), Drafts, Queued, Posted, Settings (platform connections)
+- Components: ComposeModal, PlatformBadge, PostCard, HeatmapGrid, QuoteCard, FloatingComposeButton, EmptyState
+- Theme: Indigo/purple (`#6366F1` light / `#818CF8` dark) via `constants/colors.ts` + `hooks/useColors.ts`
+- API: All data fetched via `@workspace/api-client-react` hooks; base URL set from `EXPO_PUBLIC_DOMAIN`
+- `pnpm --filter @workspace/pubo run dev` — start Expo dev server
+
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+
+## Database Schema
+
+- `posts` table: `id`, `content`, `status` (draft/queued/posted), `platforms` (array), `scheduledAt`, `postedAt`, `createdAt`, `updatedAt`
+- `platform_connections` table: `id`, `platform` (x/linkedin/bluesky), `username`, `accessToken`, `accessSecret`, `connected`, `createdAt`
+
+## API Routes
+
+- `GET /api/posts` — list posts (optionally filter by `?status=`)
+- `POST /api/posts` — create post
+- `GET /api/posts/stats` — stats + activity dates for heatmap
+- `GET /api/posts/:id` — get single post
+- `PUT /api/posts/:id` — update post
+- `DELETE /api/posts/:id` — delete post
+- `POST /api/posts/:id/publish` — publish a draft/queued post
+- `GET /api/platforms` — list platform connections
+- `POST /api/platforms` — connect/update a platform
+- `DELETE /api/platforms/:id` — disconnect a platform
+- `GET /api/quotes` — random inspirational quote
